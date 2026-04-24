@@ -68,6 +68,20 @@ button:active{transform:translateY(4px);box-shadow:0 4px 0 #18182d}
 .letter.used{opacity:.35;pointer-events:none}
 .feedback{margin-top:16px;min-height:30px;font-weight:900;font-size:16px}
 .correct{color:#00f5a0}.wrong{color:#ff7a9e}
+.name-input{
+  width:100%;
+  border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.12);
+  color:#fff;
+  border-radius:18px;
+  padding:14px 16px;
+  font-size:16px;
+  font-weight:800;
+  outline:none;
+}
+.name-input::placeholder{color:rgba(255,255,255,.65);font-weight:800}
+.name-input:focus{border-color:rgba(0,245,160,.7);box-shadow:0 0 0 4px rgba(0,245,160,.14)}
+.row{display:grid;gap:10px}
 .shake{animation:shake .32s}
 @keyframes shake{
   0%,100%{transform:translateX(0)}
@@ -106,6 +120,7 @@ let streak = 0;
 let unlocked = false;
 let tasks = [];
 let inputLocked = false;
+let childName = (localStorage.getItem("wda_child_name") || "").trim();
 
 const MAX_LIVES = 3;
 const LESSON_SIZE = 15;
@@ -187,6 +202,16 @@ function updateStats(){
   document.getElementById("progress").style.width = percent + "%";
 }
 
+function safeName(){
+  const n = (childName || "").trim();
+  return n ? n : "детектив";
+}
+
+function setChildName(value){
+  childName = (value || "").trim().replace(/\s+/g, " ");
+  localStorage.setItem("wda_child_name", childName);
+}
+
 function renderStart(){
   generateLesson();
   updateStats();
@@ -198,14 +223,37 @@ function renderStart(){
       Учим английские слова через игру: жизни, XP, уровни, серии правильных ответов и награды.
     </div>
     <div class="task-card">
-      <button class="primary" onclick="startGame()">Start lesson</button>
+      <div class="row">
+        <input
+          class="name-input"
+          id="nameInput"
+          autocomplete="given-name"
+          maxlength="18"
+          placeholder="Как тебя зовут?"
+          value="${(childName || "").replace(/"/g, "&quot;")}"
+        />
+        <button class="primary" id="startBtn" onclick="startGame()">Start lesson</button>
+      </div>
       <div class="small-note">После проигрыша задания будут другими.</div>
     </div>
   `;
+
+  const input = document.getElementById("nameInput");
+  const startBtn = document.getElementById("startBtn");
+  const sync = () => {
+    const v = (input.value || "").trim();
+    setChildName(v);
+    startBtn.disabled = !v;
+  };
+  input.addEventListener("input", sync);
+  input.addEventListener("keydown", (e) => {
+    if(e.key === "Enter" && !startBtn.disabled) startBtn.click();
+  });
+  sync();
 }
 
 function startGame(){
-  speak("Начинаем урок. Помоги детективу пройти задания.");
+  speak(`Начинаем урок, ${safeName()}. Помоги детективу пройти задания.`);
   renderTask();
 }
 
@@ -248,7 +296,7 @@ function baseCard(character, inner){
 function renderChoice(t){
   baseCard("🦊", `
     <div class="emoji">${t.emoji}</div>
-    <div class="question">Выбери слово: <b>${t.ru}</b></div>
+    <div class="question">${safeName()}, выбери слово: <b>${t.ru}</b></div>
     <div class="answers">
       ${shuffle(t.options).map(o => `<button onclick="checkChoice('${o}','${t.correct}')">${o}</button>`).join("")}
     </div>
@@ -257,7 +305,7 @@ function renderChoice(t){
 
 function renderOdd(t){
   baseCard("🧠", `
-    <div class="question">${t.question}</div>
+    <div class="question">${safeName()}, ${t.question.toLowerCase()}</div>
     <div class="subtitle">Выбери слово, которое не подходит к группе</div>
     <br>
     <div class="answers">
@@ -273,7 +321,7 @@ function renderBuild(t){
 
   baseCard("🧩", `
     <div class="emoji">${t.emoji}</div>
-    <div class="question">Собери слово: <b>${t.ru}</b></div>
+    <div class="question">${safeName()}, собери слово: <b>${t.ru}</b></div>
     <div class="word-box" id="wordBox"></div>
     <div class="letters" id="letters">
       ${letters.map((l,i) => `<button class="letter" id="letter-${i}">${l}</button>`).join("")}
@@ -336,7 +384,7 @@ function correctAnswer(){
   streak++;
   step++;
 
-  speak("Правильно! Отличная работа.");
+  speak(`Правильно, ${safeName()}! Отличная работа.`);
   showFeedback("Correct! +10 XP", true);
   updateStats();
 
@@ -348,7 +396,7 @@ function wrongAnswer(){
   lives = Math.max(0, lives - 1);
   streak = 0;
 
-  speak("Ошибка. Попробуй ещё раз.");
+  speak(`Ошибка, ${safeName()}. Попробуй ещё раз.`);
 
   const card = document.getElementById("taskCard");
   if(card){
@@ -403,7 +451,7 @@ function renderGameOver(){
     <div class="character">💔</div>
     <div class="title">Lesson failed</div>
     <div class="subtitle">
-      Жизни закончились. Начни заново — уровень тот же, но задания будут другими.
+      ${safeName()}, жизни закончились. Начни заново — уровень тот же, но задания будут другими.
     </div>
     <div class="task-card">
       <button class="danger" onclick="restart()">Restart lesson</button>
@@ -414,13 +462,13 @@ function renderGameOver(){
 function renderWin(){
   document.getElementById("progress").style.width = "100%";
 
-  speak("Урок завершён. Ты настоящий детектив английских слов!");
+  speak(`${safeName()}, урок завершён. Ты настоящий детектив английских слов!`);
 
   document.getElementById("screen").innerHTML = `
     <div class="character">🏆</div>
     <div class="title">Lesson Complete!</div>
     <div class="subtitle">
-      Ты набрала ${xp} XP и прошла уровень Word Detective Academy.
+      ${safeName()}, ты набрал(а) ${xp} XP и прошёл(шла) уровень Word Detective Academy.
     </div>
     <div class="task-card">
       <button class="primary" onclick="restart()">Play again</button>
